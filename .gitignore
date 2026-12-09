@@ -1,0 +1,10 @@
+.superpowers/
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+wrangler.jsonc
+e2e-artifacts/
+test-results/
+playwright-report/
+node_modules/.tmp/

@@ -1,0 +1,135 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "./editor/editor.css";
+
+@theme {
+  --font-sans: "Inter Variable", -apple-system, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --color-ink: #07080d;
+  --color-fg: #f1f2f7;
+  /* The colour overlays are mixed from: white on dark, ink on light (bg-wash/5 is a faint tint either way). */
+  --color-wash: #ffffff;
+  /* Recessed surfaces (the sidebar, a segmented control's track) mix from shade; the checked segment is the thumb. */
+  --color-shade: #000000;
+  --color-thumb: rgb(255 255 255 / 0.09);
+  --shadow-thumb: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --color-muted: #a3a8bd;
+  --color-faint: #6b7088;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-panel: rgb(255 255 255 / 0.045);
+  --color-violet: #8b7bff;
+  --color-cyan: #47d7ff;
+  --color-pink: #ff7ac6;
+  --color-mint: #5ef0b0;
+  --color-amber: #ffd166;
+  --color-rose: #ff5f8f;
+  --radius-panel: 14px;
+  --color-ink-2: #0d0f18;
+  --color-raised: rgb(18 20 32 / 0.92);
+  --shadow-pop: 0 18px 48px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-glow-violet: 0 0 0 1px rgb(139 123 255 / 0.55), 0 0 24px rgb(139 123 255 / 0.35);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pop-in: pop-in 140ms var(--ease-out-quint);
+  --animate-glow: glow 1.2s var(--ease-out-quint);
+  --animate-peek-in: peek-in 200ms var(--ease-out-quint);
+  --animate-drawer-in: drawer-in 220ms var(--ease-out-quint);
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-fade-out: fade-out 160ms ease-in forwards;
+  --animate-drawer-out: drawer-out 180ms ease-in forwards;
+  --animate-sheet-in: sheet-in 260ms var(--ease-out-quint);
+  --animate-sheet-out: sheet-out 180ms ease-in forwards;
+}
+
+@keyframes pop-in { from { opacity: 0; transform: scale(0.97); } }
+@keyframes peek-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes drawer-in { from { transform: translateX(-100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes drawer-out { to { transform: translateX(-100%); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes glow { 0% { box-shadow: var(--shadow-glow-violet); background-color: rgb(139 123 255 / 0.12); } 100% { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+:root { --highlight: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 78% 0%, rgb(139 123 255 / var(--aurora-violet, 0.28)), transparent 70%),
+    radial-gradient(35% 30% at 25% 0%, rgb(71 215 255 / var(--aurora-cyan, 0.14)), transparent 70%),
+    radial-gradient(30% 30% at 100% 60%, rgb(255 122 198 / var(--aurora-pink, 0.1)), transparent 70%);
+}
+
+/*
+ * Light theme (SLATE-94): `web/theme.ts` sets data-theme on <html> before first paint. Accents are darker so text in
+ * them keeps its contrast on a light page; overlays mix from ink instead of white (--color-wash).
+ */
+:root[data-theme="light"] {
+  --color-ink: #f4f5f9;
+  --color-ink-2: #ffffff;
+  --color-fg: #14161f;
+  --color-muted: #50566c;
+  --color-faint: #676c83;
+  --color-wash: #0b0d1a;
+  --color-shade: #c9ccda;
+  --color-thumb: #ffffff;
+  --shadow-thumb: 0 1px 2px rgb(20 22 40 / 0.12), 0 0 0 1px rgb(20 22 40 / 0.04);
+  --color-line: rgb(11 13 26 / 0.1);
+  --color-panel: rgb(255 255 255 / 0.72);
+  --color-raised: rgb(255 255 255 / 0.96);
+  --color-violet: #6553ec;
+  --color-cyan: #07779f;
+  --color-pink: #b5358a;
+  --color-mint: #077c55;
+  --color-amber: #8a6200;
+  --color-rose: #c8285a;
+  --shadow-pop: 0 18px 48px rgb(20 22 40 / 0.16), 0 2px 6px rgb(20 22 40 / 0.06);
+  --highlight: 0 1px 2px rgb(20 22 40 / 0.04);
+  --aurora-violet: 0.16;
+  --aurora-cyan: 0.1;
+  --aurora-pink: 0.07;
+}
+:root[data-theme="light"] body { color-scheme: light; }
+#root { position: relative; }
+
+@utility glass {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--highlight);
+}
+
+@utility popover {
+  background: var(--color-raised);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: blur(18px);
+}
+.tabular { font-variant-numeric: tabular-nums; }
+
+/*
+ * Below md a picker is a sheet along the bottom (Popover's Sheet). `--keyboard-inset` lifts it above the on-screen
+ * keyboard and `--visual-height` keeps it inside what's left; the home-indicator padding gives way to the keyboard.
+ */
+.sheet {
+  bottom: var(--keyboard-inset, 0px);
+  max-height: min(85dvh, calc(var(--visual-height, 100dvh) - 0.75rem));
+  padding-bottom: max(0px, calc(env(safe-area-inset-bottom) - var(--keyboard-inset, 0px)));
+}
+.sheet-body > [cmdk-root] { max-height: none; min-height: 0; flex: 1 1 auto; }
+.sheet [cmdk-item] { min-height: 2.75rem; }

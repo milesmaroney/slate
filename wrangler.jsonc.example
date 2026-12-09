@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "slate",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp", "/authorize", "/oauth/*", "/.well-known/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "slate", "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID", "migrations_dir": "./migrations" }
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "slate-files" }],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" }],
+  "durable_objects": { "bindings": [{ "name": "WORKSPACE", "class_name": "WorkspaceDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceDO"] }],
+  "vars": {
+    "EMAIL_MODE": "resend",
+    "EMAIL_FROM": "Slate <slate@example.com>",
+    "SIGNUP_ALLOWLIST": "you@example.com",
+    "APP_ORIGINS": "https://slate.example.com",
+    "RP_ID": "slate.example.com",
+    "LINK_LIMIT_PER_IP": "10",
+    "PASSKEY_LIMIT_PER_IP": "30",
+    "PUBLIC_ORIGIN": "https://slate.example.com"
+  },
+  "triggers": { "crons": ["17 4 * * *", "*/10 * * * *"] },
+  "routes": [{ "pattern": "slate.example.com", "custom_domain": true }]
+}

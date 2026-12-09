@@ -1,0 +1,9 @@
+EMAIL_MODE=outbox
+EMAIL_FROM="Slate <slate@example.com>"
+SIGNUP_ALLOWLIST="*@slate.test,you@example.com"
+APP_ORIGINS="http://localhost:5173,http://localhost:8787"
+RP_ID=localhost
+LINK_LIMIT_PER_IP=1000
+PASSKEY_LIMIT_PER_IP=1000
+OAUTH_REGISTER_LIMIT_PER_IP=1000
+PUBLIC_ORIGIN="http://localhost:8787"

@@ -1,0 +1,157 @@
+/* Prose for the markdown editor and read-only views (descriptions, comments). Aurora tokens only. */
+
+.slate-prose {
+  color: var(--color-fg);
+  font-size: 1rem; /* 16px below md: iOS Safari zooms into smaller editable text */
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  caret-color: var(--color-violet);
+}
+@media (min-width: 48rem) {
+  .slate-prose { font-size: 0.875rem; }
+}
+
+.slate-prose > * + * { margin-top: 0.7em; }
+.slate-prose :where(h1, h2, h3, h4, h5, h6) {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.slate-prose h1 { font-size: 1.55em; }
+.slate-prose h2 { font-size: 1.28em; }
+.slate-prose h3 { font-size: 1.08em; color: var(--color-fg); }
+.slate-prose :where(h4, h5, h6) { font-size: 1em; }
+.slate-prose :where(h5, h6) { color: var(--color-muted); }
+.slate-prose > :where(h1, h2, h3, h4, h5, h6):not(:first-child) { margin-top: 1.2em; }
+.slate-prose strong { font-weight: 650; }
+.slate-prose em { font-style: italic; }
+.slate-prose s { color: var(--color-muted); }
+
+.slate-prose a {
+  color: var(--color-cyan);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--color-cyan) 35%, transparent);
+  text-underline-offset: 2px;
+}
+.slate-prose a:hover { text-decoration-color: var(--color-cyan); }
+
+.slate-prose :where(ul, ol) { padding-left: 1.4em; }
+.slate-prose ul { list-style: disc; }
+.slate-prose ol { list-style: decimal; }
+.slate-prose li + li, .slate-prose li > :where(ul, ol) { margin-top: 0.2em; }
+.slate-prose li > p { margin: 0; }
+.slate-prose li::marker { color: var(--color-faint); }
+
+.slate-prose ul[data-type="taskList"] { list-style: none; padding-left: 0.1em; }
+.slate-prose ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 0.55em; }
+.slate-prose ul[data-type="taskList"] li > label { flex: none; margin-top: 0.22em; user-select: none; }
+.slate-prose ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+.slate-prose ul[data-type="taskList"] input[type="checkbox"] {
+  width: 0.95em;
+  height: 0.95em;
+  accent-color: var(--color-violet);
+  cursor: pointer;
+}
+.slate-prose ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: var(--color-faint);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--color-fg) 25%, transparent);
+}
+
+.slate-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  border: 1px solid var(--color-line);
+  background: var(--color-panel);
+  color: color-mix(in oklab, var(--color-violet) 22%, var(--color-fg));
+}
+.slate-prose pre {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1.55;
+  padding: 0.75em 1em;
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  background: color-mix(in oklab, var(--color-ink) 60%, transparent);
+  overflow-x: auto;
+  white-space: pre;
+}
+.slate-prose pre code { padding: 0; border: 0; background: none; font-size: inherit; color: var(--color-fg); }
+
+.slate-prose blockquote {
+  border-left: 3px solid color-mix(in oklab, var(--color-violet) 55%, transparent);
+  padding-left: 0.9em;
+  color: var(--color-muted);
+}
+.slate-prose hr {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  margin: 1.2em 0;
+}
+/* Images sit inline in a paragraph; ProseMirror's own separator <img> hacks are not images. */
+.slate-prose img:not(.ProseMirror-separator) {
+  display: inline-block;
+  vertical-align: text-bottom;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+}
+.slate-prose img.ProseMirror-selectednode { outline: 2px solid color-mix(in oklab, var(--color-violet) 70%, transparent); outline-offset: 2px; }
+.slate-prose hr.ProseMirror-selectednode { border-top-color: var(--color-violet); }
+
+/* An image from outside Slate: shown as a link to it, never loaded. */
+.slate-prose .slate-external-image {
+  display: inline-block;
+  padding: 0.15em 0.55em;
+  border-radius: 6px;
+  border: 1px dashed var(--color-line);
+  color: var(--color-muted);
+  font-size: 0.9em;
+  text-decoration: none;
+}
+.slate-prose a.slate-external-image:hover { color: var(--color-cyan); }
+
+/* GFM tables: hairline grid, a tinted header row, and horizontal scroll instead of squeezing. */
+.slate-prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.95em;
+  font-variant-numeric: tabular-nums;
+}
+.slate-prose :where(th, td) {
+  min-width: 4em;
+  padding: 0.35em 0.7em;
+  border: 1px solid var(--color-line);
+  vertical-align: top;
+  text-align: left; /* alignment from markdown arrives as an inline style */
+}
+.slate-prose th {
+  font-weight: 600;
+  background: color-mix(in oklab, var(--color-violet) 9%, transparent);
+}
+.slate-prose :where(th, td) > p { margin: 0; }
+.slate-prose .selectedCell { background: color-mix(in oklab, var(--color-violet) 16%, transparent); }
+
+/* Placeholder (first empty paragraph). */
+.slate-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-faint);
+  pointer-events: none;
+}
+
+/* The "/query" being typed while the block menu is open. */
+.slate-prose .suggestion {
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--color-violet) 16%, transparent);
+  color: var(--color-fg);
+}
+
+.slate-prose-view > * + * { margin-top: 0.5em; }
