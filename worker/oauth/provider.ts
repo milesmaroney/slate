@@ -40,6 +40,9 @@ export function providerFor(env: Env, handlers: { api: FetchHandler; app: Export
     requiredScopes: [OAUTH_SCOPE],
     accessTokenTTL: 3600,
     refreshTokenTTL: 30 * 86_400,
+    // Without this the 30 days run from sign-in, and every connection drops a month after it was made however
+    // busy it is. With it each refresh starts the 30 days again: only a connection left unused that long ends (SLATE-98).
+    refreshTokenIdleTTL: 30 * 86_400,
     // Personal API tokens (slate_…) for headless clients. Runs only when the provider's own token lookup fails.
     resolveExternalToken: async ({ token, env: e }) => {
       const resolved = await resolveApiToken(e, token);
