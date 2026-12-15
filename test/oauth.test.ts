@@ -349,6 +349,66 @@ describe('OAuth for MCP clients', () => {
     expect(await register()).toMatch(/.+/);
   });
 
+  it('keeps a connection alive for as long as it is used: each refresh gives it another 30 days (SLATE-98)', async () => {
+    const { cookie, user } = await signIn();
+    const clientId = await register('Long Runner');
+    const { verifier, challenge } = await pkce();
+    const page = await consent(cookie, authorizeUrl(clientId, challenge));
+    const approved = await decide(cookie, page.consentId!, page.workspaceId!, 'allow');
+    const code = new URL(approved.headers.get('location')!).searchParams.get('code')!;
+    const token = (body: Record<string, string>) =>
+      SELF.fetch(`${ORIGIN}/oauth/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: clientId, resource: `${ORIGIN}/mcp`, ...body }) });
+    const first = (await (await token({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: verifier })).json()) as { refresh_token: string };
+
+    // Twenty-five days on, the connection has five days left.
+    const grantKey = `grant:${user.id}:${code.split(':')[1]}`;
+    const now = Math.floor(Date.now() / 1000);
+    const grant = (await env.OAUTH_KV.get(grantKey, 'json')) as { expiresAt: number };
+    expect(grant.expiresAt).toBeGreaterThan(now + 29 * 86_400);
+    await env.OAUTH_KV.put(grantKey, JSON.stringify({ ...grant, expiresAt: now + 5 * 86_400 }));
+
+    const refreshed = await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token });
+    expect(refreshed.status).toBe(200);
+    const after = (await env.OAUTH_KV.get(grantKey, 'json')) as { expiresAt: number };
+    expect(after.expiresAt).toBeGreaterThan(now + 29 * 86_400);
+    expect((await mcpGet(((await refreshed.json()) as { access_token: string }).access_token)).status).toBe(200);
+  });
+
+  it("counts each app on its own, so one that keeps registering can't shut out the others on its network (FM-99)", async () => {
+    const limited = { ...env, OAUTH_REGISTER_LIMIT_PER_IP: '2' };
+    const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
+    const post = (name: unknown, uris: unknown = ['https://noisy.example/callback']) =>
+      new Request(`${ORIGIN}/oauth/register`, {
+        method: 'POST',
+        headers: { 'CF-Connecting-IP': ip, 'content-type': 'application/json' },
+        body: JSON.stringify({ client_name: name, redirect_uris: uris }),
+      });
+    try {
+      // A noisy app uses up its own two.
+      expect(await refusal(post('Noisy'), limited)).toBeNull();
+      expect(await refusal(post('Noisy'), limited)).toBeNull();
+      expect((await refusal(post('Noisy'), limited))?.status).toBe(429);
+      // Another app at the same address still gets in; a new local port each time is the same app.
+      expect(await refusal(post('Claude Code', ['http://localhost:51001/callback']), limited)).toBeNull();
+      expect(await refusal(post('Claude Code', ['http://127.0.0.1:51002/callback']), limited)).toBeNull();
+      expect((await refusal(post('Claude Code', ['http://localhost:51003/callback']), limited))?.status).toBe(429);
+      // The gate leaves the body for the provider to read.
+      const req = post('Reader');
+      expect(await refusal(req, limited)).toBeNull();
+      expect(((await req.json()) as { client_name: string }).client_name).toBe('Reader');
+      // Inventing app names doesn't earn an endless budget: the address has a ceiling of five apps' worth (10 here; 5 so far).
+      for (let i = 0; i < 5; i++) expect(await refusal(post(`Invented ${i}`), limited)).toBeNull();
+      expect((await refusal(post('Invented 5'), limited))?.status).toBe(429);
+      // A body that isn't a registration, or is huge, is counted as one nameless app and never throws.
+      const junk = (body: string) => new Request(`${ORIGIN}/oauth/register`, { method: 'POST', headers: { 'CF-Connecting-IP': '198.51.100.44' }, body });
+      expect(await refusal(junk('not json'), limited)).toBeNull();
+      expect(await refusal(junk(JSON.stringify({ client_name: 'x'.repeat(200_000) })), limited)).toBeNull();
+      expect((await refusal(junk('[1,2]'), limited))?.status).toBe(429);
+    } finally {
+      await env.DB.prepare("DELETE FROM rateLimits WHERE bucket = 'oauth-register' OR bucket LIKE 'oauth-register-ip:%'").run();
+    }
+  });
+
   it('groups IPv6 clients by /64 and leaves IPv4 and local alone (FM-99)', () => {
     const key = registrationBucketKey('2001:db8:1:2::5');
     expect(key).toBe('oauth-register-ip:2001:0db8:0001:0002::/64');

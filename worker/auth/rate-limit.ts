@@ -80,12 +80,52 @@ export function registrationBucketKey(ip: string): string {
   return `oauth-register-ip:${ip}`;
 }
 
+/** An address may register this many apps' worth an hour in all, so invented app names don't earn an endless budget. */
+const APPS_PER_IP = 5;
+/** Registration bodies are a few hundred bytes; past this the app is not worth telling apart. */
+const MAX_REGISTRATION_BODY = 16_384;
+
+/**
+ * Which app is registering, as a short hash of its name and redirect addresses (SLATE-98). One app that registers
+ * over and over then uses up its own hourly budget, not the budget of every other app at that address. A local
+ * redirect's port is left out: desktop apps listen on a new port each time. The request's own body is left unread
+ * for the provider. Anything that isn't a readable registration is the one app `unknown`.
+ */
+async function registeringApp(req: Request): Promise<string> {
+  try {
+    if (Number(req.headers.get('content-length') ?? 0) > MAX_REGISTRATION_BODY) return 'unknown';
+    const text = await req.clone().text();
+    if (text.length > MAX_REGISTRATION_BODY) return 'unknown';
+    const body: unknown = JSON.parse(text);
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) return 'unknown';
+    const { client_name: name, redirect_uris: uris } = body as { client_name?: unknown; redirect_uris?: unknown };
+    const redirects = (Array.isArray(uris) ? uris : [])
+      .filter((u): u is string => typeof u === 'string')
+      .map((u) => {
+        try {
+          const url = new URL(u);
+          const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+          return local ? `local${url.pathname}` : `${url.origin}${url.pathname}`;
+        } catch {
+          return u;
+        }
+      })
+      .sort();
+    const identity = JSON.stringify([typeof name === 'string' ? name : null, redirects]);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+    return [...new Uint8Array(digest).slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** What `limitClientRegistration` decided: refused (`limited`), let through holding a global slot, or not a registration. */
 export type RegistrationGate = { limited: Response } | { reservedUntil: number } | null;
 
 /**
  * Open dynamic client registration writes to KV, so a flood could burn the write quota (FM-99). Runs before the
- * provider sees a `POST /oauth/register`: counts the attempt against the IP (an IPv6 /64), then reserves one of
+ * provider sees a `POST /oauth/register`: counts the attempt against the app at that IP (an IPv6 /64), then against
+ * the IP as a whole (five apps' worth), then reserves one of
  * the 100 global hourly slots atomically. `limited` is the 429; `reservedUntil` is the expiry of the window the
  * slot was taken in, which the caller must pass to `refundClientRegistration` unless the provider answers 201,
  * so junk requests hold a slot only while in flight and concurrent requests can't overshoot the cap.
@@ -93,7 +133,13 @@ export type RegistrationGate = { limited: Response } | { reservedUntil: number }
 export async function limitClientRegistration(req: Request, env: Env): Promise<RegistrationGate> {
   if (!isClientRegistration(req)) return null;
   const ip = req.headers.get('CF-Connecting-IP') ?? 'local';
-  if (await allow(env.DB, registrationBucketKey(ip), oauthRegisterLimitPerIp(env), REGISTER_WINDOW)) {
+  const ipBucket = registrationBucketKey(ip);
+  const perApp = oauthRegisterLimitPerIp(env);
+  // The app's own budget first, so an app that is refused costs the address nothing (SLATE-98).
+  if (
+    (await allow(env.DB, `${ipBucket}#${await registeringApp(req)}`, perApp, REGISTER_WINDOW)) &&
+    (await allow(env.DB, ipBucket, perApp * APPS_PER_IP, REGISTER_WINDOW))
+  ) {
     const reservedUntil = await reserve(env.DB, GLOBAL_REGISTER_BUCKET, GLOBAL_REGISTER_LIMIT, REGISTER_WINDOW);
     if (reservedUntil !== null) return { reservedUntil };
   }
