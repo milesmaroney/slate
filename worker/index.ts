@@ -25,7 +25,7 @@ import { getInbox } from './inbox';
 import { HttpError, assertSameOrigin, errorJson, readBody } from './http';
 import { mcpApiHandler } from './mcp/handler';
 import { limitClientRegistration, refundClientRegistration } from './auth/rate-limit';
-import { sweepAuthRows } from './sweep';
+import { sweepAuthRows, sweepOrphanClients } from './sweep';
 import { deleteWorkspace, leaveWorkspace, postWorkspace, removeMember, renameWorkspace, setRole, suggestSlug } from './workspaces';
 import { getMove, getMovePreview, getMoved, postMove, resumeMoves } from './moves';
 import { acceptInvite, cancelInvite, listInvites, postInvite, resendInvite } from './invites';
@@ -361,10 +361,14 @@ export default {
       return;
     }
     ctx.waitUntil(
-      sweepAuthRows(env, controller.scheduledTime).then(
-        (counts) => console.log(JSON.stringify({ event: 'auth_sweep', ...counts })),
-        (e) => console.error('Slate: auth sweep failed', e),
-      ),
+      Promise.all([
+        sweepAuthRows(env, controller.scheduledTime)
+          .then((counts) => console.log(JSON.stringify({ event: 'auth_sweep', ...counts })))
+          .catch((e) => console.error('Slate: auth sweep failed', e)),
+        sweepOrphanClients(env, controller.scheduledTime)
+          .then((counts) => console.log(JSON.stringify({ event: 'client_sweep', ...counts })))
+          .catch((e) => console.error('Slate: client sweep failed', e)),
+      ]),
     );
   },
 } satisfies ExportedHandler<Env>;

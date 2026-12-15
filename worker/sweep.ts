@@ -36,3 +36,74 @@ export async function sweepAuthRows(env: Env, now: number): Promise<SweepCounts>
   const [sessions, emailLinks, rateLimits, authChallenges, emailOutbox, revokedGrants, apiTokens, invites] = results.map((r) => r.meta.changes ?? 0);
   return { sessions, emailLinks, rateLimits, authChallenges, emailOutbox, revokedGrants, apiTokens, invites };
 }
+
+// workers-oauth-provider renews dynamic registrations with this TTL.
+const CLIENT_TTL_SECONDS = 90 * 86_400;
+
+function grantClientId(value: unknown): string | undefined {
+  if (value && typeof value === 'object' && 'clientId' in value && typeof value.clientId === 'string') {
+    return value.clientId;
+  }
+}
+
+/** FM-140: never start deleting until every listed grant has been accounted for. */
+export async function sweepOrphanClients(env: Env, now: number, { maxOps = 600 } = {}) {
+  const kv = env.OAUTH_KV;
+  const activeClientIds = new Set<string>();
+  const cutoffSec = Math.floor((now - DAY) / 1000);
+  let remaining = maxOps;
+  let deleted = 0;
+  let kept = 0;
+  let cursor: string | undefined;
+
+  do {
+    if (remaining < 1) return { deleted, kept, truncated: true };
+    remaining--;
+    const page: KVNamespaceListResult<unknown> = await kv.list({ prefix: 'grant:', cursor });
+    for (const key of page.keys) {
+      let clientId = grantClientId(key.metadata);
+      if (clientId === undefined) {
+        if (remaining < 1) return { deleted, kept, truncated: true };
+        remaining--;
+        const grant = await kv.get(key.name, { type: 'json' });
+        if (grant === null) continue; // Expired since list.
+        clientId = grantClientId(grant);
+        if (clientId === undefined) throw new Error('OAuth grant has no valid client id');
+      }
+      activeClientIds.add(clientId);
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor !== undefined);
+
+  do {
+    if (remaining < 1) return { deleted, kept, truncated: true };
+    remaining--;
+    const page: KVNamespaceListResult<unknown> = await kv.list({ prefix: 'client:', cursor });
+    for (const key of page.keys) {
+      if (!key.name.startsWith('client:')) continue;
+      const clientId = key.name.slice('client:'.length);
+      if (!clientId) continue;
+      // Expiration can rule out a deletion, but only registrationDate can justify one.
+      if (activeClientIds.has(clientId) ||
+          (typeof key.expiration === 'number' && key.expiration - CLIENT_TTL_SECONDS > cutoffSec)) {
+        kept++;
+        continue;
+      }
+      if (remaining < 2) return { deleted, kept, truncated: true }; // Read plus possible delete.
+      remaining--;
+      const client = await kv.get(key.name, { type: 'json' });
+      if (client === null) continue;
+      const date = typeof client === 'object' && 'registrationDate' in client ? client.registrationDate : undefined;
+      if (typeof date === 'number' && Number.isFinite(date) && date <= cutoffSec) {
+        remaining--;
+        await kv.delete(key.name);
+        deleted++;
+      } else {
+        kept++;
+      }
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor !== undefined);
+
+  return { deleted, kept, truncated: false };
+}

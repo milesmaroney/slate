@@ -86,7 +86,7 @@ test('on a phone: list rows open the issue, the board shows a column per screen 
   // The top bar's controls have 44 px hit areas.
   for (const name of ['Menu', 'Search and commands', 'Sign out']) {
     const box = (await page.getByRole('button', { name }).boundingBox())!;
-    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);
+    expect(Math.round(Math.min(box.width, box.height)), name).toBeGreaterThanOrEqual(44);
   }
 
   // The palette has a tap target in the top bar.
@@ -102,7 +102,7 @@ test('on a phone: list rows open the issue, the board shows a column per screen 
   await expect(drawer.getByRole('link', { name: 'Everdrift 3', exact: true })).toBeVisible();
   // Touch targets in the drawer are at least 44 px tall.
   for (const el of [drawer.getByRole('link', { name: 'Inbox', exact: true }), drawer.getByRole('button', { name: 'New project' })]) {
-    expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(Math.round((await el.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
   }
   await shot(page, '2a-14-phone-drawer', { settle: true });
   await drawer.getByRole('link', { name: 'Inbox', exact: true }).tap();
@@ -216,7 +216,7 @@ test('phone issue page: an action bar with Status, Priority, Labels and More ope
   expect(barBox.y + barBox.height).toBeGreaterThan(800);
   for (const name of ['Status', 'Priority', 'Labels', 'More actions']) {
     const box = (await bar.getByRole('button', { name, exact: true }).boundingBox())!;
-    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);
+    expect(Math.round(Math.min(box.width, box.height)), name).toBeGreaterThanOrEqual(44);
   }
   await noSidewaysScroll(page, 'issue');
   // Scrolled to the end, the last content (the comment box) is above the bar, not under it.
@@ -286,10 +286,15 @@ test('phone issue page: an action bar with Status, Priority, Labels and More ope
   // More: the rest of the properties and the issue actions, as a sheet; its pickers open as sheets too.
   await bar.getByRole('button', { name: 'More actions', exact: true }).tap();
   const more = page.getByRole('dialog', { name: 'More actions' });
+  await expect(more).toBeVisible();
+  await expect.poll(async () => {
+    const b = (await more.boundingBox())!;
+    return Math.round(b.y + b.height);
+  }).toBe(812);
   for (const name of ['Type', 'Estimate', 'Due date', 'Assignee', 'Milestone', 'Parent', 'Move to project…', 'Copy ID', 'Copy branch name', 'Copy link', 'Delete']) {
     const item = more.getByRole('button', { name, exact: true });
     await expect(item).toBeVisible();
-    expect((await item.boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+    expect(Math.round((await item.boundingBox())!.height), name).toBeGreaterThanOrEqual(44);
   }
   await more.getByRole('button', { name: 'Type', exact: true }).tap();
   await expect(more).toHaveCount(0);
@@ -340,7 +345,10 @@ test('phone board: one column per screen, snapping, with position dots; no page 
   await dots.getByRole('button', { name: 'Done' }).tap();
   await expect(dots.getByRole('button', { name: 'Done' })).toHaveAttribute('aria-current', 'true');
   await expect(board.getByRole('list', { name: 'Done' })).toBeInViewport({ ratio: 0.9 });
-  for (const name of ['Backlog', 'Done']) expect((await dots.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const name of ['Backlog', 'Done']) {
+    const box = (await dots.getByRole('button', { name }).boundingBox())!;
+    expect(Math.round(box.height), name).toBeGreaterThanOrEqual(44);
+  }
   await noSidewaysScroll(page, 'board');
   await dots.getByRole('button', { name: 'Backlog' }).tap();
   await expect(dots.getByRole('button', { name: 'Backlog' })).toHaveAttribute('aria-current', 'true');

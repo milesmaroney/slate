@@ -67,7 +67,11 @@ Once deployed, connect your MCP client to `https://<your-domain>/mcp` (OAuth 2.1
 claude mcp add --transport http --scope user slate https://<your-domain>/mcp
 ```
 
-Then run `/mcp` and choose `slate` to sign in and authorize. Headless clients can use a personal API token from **Settings → API tokens** with `Authorization: Bearer slate_…`.
+Then run `/mcp` and choose `slate` to sign in and authorize.
+
+If several CLI or agent sessions share one credential at the same time, **use a personal API token** from **Settings → API tokens**. Send it as `Authorization: Bearer slate_…`. This also works for headless clients.
+
+Slate accepts only the current and previous OAuth refresh tokens for each grant. If several sessions refresh independently, one session can invalidate another’s token and force it to sign in again.
 
 ## Architecture Notes
 

@@ -233,7 +233,16 @@ function ApiTokens({ id }: { id: string }) {
   }
 
   return (
-    <SettingsSection id={id} title="API tokens" description="For scripts and headless agents. A token acts as you in this workspace; treat it like a password.">
+    <SettingsSection
+      id={id}
+      title="API tokens"
+      description={
+        <>
+          If several CLI or agent sessions share a sign-in, use a personal API token to avoid OAuth refresh conflicts.
+          Send it as <code>Authorization: Bearer slate_…</code>. It acts as you in this workspace. Treat it like a password.
+        </>
+      }
+    >
       <form onSubmit={create} className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1">
           <Field label="Token name">
