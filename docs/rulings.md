@@ -4,6 +4,13 @@ Decisions that differ from the specs or are not obvious from the code, with the 
 `CLAUDE.md` on 2026-12-22 (SLATE-100). Search by feature, `SLATE-n` or `FM-n` (`docs/sync-failure-modes.md`).
 Add new rulings here.
 
+## Architecture & implemented scope
+- **Core & sync:** Passkey + email-link auth, Cloudflare D1 directory, per-workspace SQLite Durable Object (`WorkspaceDO`), WebSocket real-time sync with IndexedDB offline replica and optimistic mutations.
+- **Issue tracker:** List & board views, saved views, issue depth (rich Tiptap markdown editor, sub-issues, relations, attachments/uploads, comments, activity), labels, milestones, Inbox, My Issues, Trash (30-day purge), keyboard shortcuts, command palette, mobile UX, PWA, and light/dark themes.
+- **Insights:** Project and workspace insights (burndown, Monte Carlo milestone forecast, cumulative flow, weekly throughput, cycle time, open-work breakdown, project health board, roadmap, activity heatmap).
+- **MCP server:** Remote OAuth 2.1 + API token MCP server at `/mcp` covering read, write, planning, insights, and project access tools.
+- **Team workspaces & project access:** Multi-workspace switcher, email invites with roles (`owner | admin | member`), scoped agent access levels (`read | edit | manage`), workspace member management, project moves between workspaces, workspace deletion, and per-project visibility (`open | restricted`) enforced across UI, WebSockets, endpoints, files, and MCP.
+
 ## Rulings that differ from the spec text
 - Comments are part of the synced snapshot (spec §6 says on demand).
 - Search scans the workspace snapshot (title and description), not FTS5. Revisit before the Phase 6 import.
