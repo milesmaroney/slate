@@ -75,7 +75,8 @@ Slate accepts only the current and previous OAuth refresh tokens for each grant.
 
 ## Architecture Notes
 
-- [CLAUDE.md](CLAUDE.md) documents architecture rulings, schema versions, and conventions.
+- [CLAUDE.md](CLAUDE.md) has the workflow, the rules every change keeps, and the traps.
+- [docs/rulings.md](docs/rulings.md) documents architecture rulings and schema versions, with reasons.
 - [docs/sync-failure-modes.md](docs/sync-failure-modes.md) catalogs the sync, auth, and access failure modes covered by the test suite.
 
 ## License
